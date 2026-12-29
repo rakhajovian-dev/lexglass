@@ -1,4 +1,4 @@
-<img src="assets/logo-wordmark.svg" alt="LexGlass" width="250">
+<img src="assets/logo-lexglass.png" alt="LexGlass" width="250">
 
 # LexGlass · Kamus Hukum
 
