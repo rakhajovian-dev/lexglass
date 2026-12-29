@@ -1,46 +1,72 @@
 <!doctype html>
-<html lang="id" data-theme="ocean">
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02060E">
 <title>LexGlass · Kamus Hukum</title>
-<meta name="description" content="Kamus istilah hukum dengan antarmuka kaca cair.">
+<meta name="description" content="Kamus istilah hukum: cari istilah, sinonim, dan rujukan pasal secara instan.">
 <meta property="og:title" content="LexGlass · Kamus Hukum">
 <meta property="og:description" content="Cari, bandingkan, dan stabilo istilah hukum.">
 <meta property="og:type" content="website">
-<link rel="icon" href="assets/logo.png" type="image/png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="./assets/logo.png" type="image/png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
-<div class="fluid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<a class="skip" href="#kamus">Lompat ke kamus</a>
+<div class="frame">
+  <header class="bar glass">
+    <a class="brand" href="./"><span class="logo"><img src="./assets/logo.png" alt="" width="30" height="27"></span><b>LexGlass</b></a>
+    <nav aria-label="Utama">
+      <a href="#beranda">Beranda</a><a href="#kamus">Daftar Istilah</a>
+      <button id="goCat" type="button">Kategori</button>
+      <button id="savedOnly" type="button" aria-pressed="false">Tersimpan</button>
+    </nav>
+    <label class="search lens"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Cari istilah atau pasal" aria-label="Cari istilah, sinonim, pasal, atau ringkasan" autocomplete="off"></label>
+    <div class="tools">
+      <button id="openPalette" class="btn" aria-label="Palet perintah (Ctrl+K)">⌘K</button>
+      <button id="comfort" class="btn" aria-pressed="false" aria-label="Mode nyaman">☾</button>
+      <button data-open="donate" class="btn solid">Donasi</button>
+    </div>
+  </header>
 
-<header class="bar glass">
-  <a class="brand" href="./"><img src="assets/logo.png" alt="" width="38" height="38"><span><b>Lex<em>Glass</em></b><small>Kamus Hukum · <span id="count">0</span> istilah</small></span></a>
-  <nav>
-    <button id="openPalette" class="btn" aria-label="Palet perintah">⌘K</button>
-    <button id="theme" class="btn" aria-label="Ganti tema">◐</button>
-    <button id="comfort" class="btn" aria-pressed="false" aria-label="Mode nyaman">☾</button>
-    <button data-open="donate" class="btn">Donasi</button>
-  </nav>
-</header>
+  <section id="beranda" class="hero">
+    <svg class="flow" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" x2="1"><stop stop-color="#02060E"/><stop offset=".55" stop-color="#C50337"/><stop offset="1" stop-color="#3a0316"/></linearGradient></defs>
+      <path fill="url(#g)" opacity=".55" d="M0 300C200 220 360 420 620 340S940 100 1200 130V290C960 250 850 420 600 420H0Z"/>
+      <path fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" d="M0 300C200 220 360 420 620 340S940 100 1200 130M0 336C230 260 380 440 650 366S960 160 1200 176"/>
+    </svg>
+    <h1>LexGlass</h1>
+    <p>Kamus istilah hukum Indonesia. Cari istilah, sinonim, atau pasal rujukannya.</p>
+    <a class="cta" href="#kamus">Buka kamus</a>
+  </section>
 
-<main>
-  <h1>Bahasa hukum,<br><em>sejernih kaca.</em></h1>
-  <label class="search glass lens"><span>⌕</span><input id="q" type="search" placeholder="Cari istilah atau arti…" autocomplete="off"></label>
-  <div class="filters"><button id="savedOnly" class="chip" aria-pressed="false">★ Tersimpan</button><select id="cat" class="chip" aria-label="Kategori"></select></div>
-  <p id="status" role="status">Memuat istilah…</p>
-  <section id="list"></section>
-  <button id="more" class="btn glass" hidden>Muat lagi</button>
-</main>
+  <main id="kamus">
+    <div class="head"><h2>Daftar istilah</h2>
+      <div class="filters"><select id="cat" class="chip" aria-label="Kategori"></select><select id="batch" class="chip" aria-label="Batch data"></select></div>
+    </div>
+    <p id="status" role="status">Memuat istilah…</p>
+    <div id="list"></div>
+    <div id="empty" class="glass" hidden><h3></h3><p></p><button id="reset" class="btn">Hapus pencarian dan filter</button></div>
+    <button id="more" class="btn" hidden>Muat lagi</button>
+  </main>
 
-<footer>LexGlass · Dibuat oleh Nabil Rakha Haidar</footer>
-<button id="dock" class="btn glass" hidden></button>
+  <dl class="strip glass">
+    <div><dt>Istilah termuat</dt><dd id="count">0</dd></div>
+    <div><dt>Bookmark</dt><dd id="savedCount">0</dd></div>
+    <div><dt>Data aktif</dt><dd id="batchStat">Memuat</dd></div>
+  </dl>
+  <footer>Dibuat oleh Nabil Rakha Haidar. Untuk referensi belajar, bukan nasihat hukum.</footer>
+</div>
+<button id="dock" class="btn solid" hidden></button>
 
-<dialog id="detail" class="glass"><button class="btn close" aria-label="Tutup">✕</button><div id="detailBody"></div></dialog>
-<dialog id="compare" class="glass wide"><button class="btn close" aria-label="Tutup">✕</button><h2>Banding istilah</h2><div id="compareBody"></div><button id="clearCompare" class="btn">Kosongkan</button></dialog>
-<dialog id="palette" class="glass"><input id="cmd" placeholder="Ketik perintah atau istilah…" autocomplete="off" aria-label="Perintah"><ul id="results"></ul></dialog>
-<dialog id="donate" class="glass"><button class="btn close" aria-label="Tutup">✕</button><h2>Donasi / Support</h2><p>Pindai QRIS untuk mendukung LexGlass.</p><img id="qris" src="assets/qris.png" alt="Kode QRIS donasi" onerror="this.replaceWith('Gambar QRIS belum tersedia.')"></dialog>
+<dialog id="detail" class="drawer" aria-label="Detail istilah"><button class="btn close" aria-label="Tutup">✕</button><div id="detailBody"></div></dialog>
+<dialog id="compare" class="wide"><button class="btn close" aria-label="Tutup">✕</button><h2>Banding istilah</h2><div id="compareBody"></div><button id="clearCompare" class="btn">Kosongkan</button></dialog>
+<dialog id="palette" aria-label="Palet perintah"><input id="cmd" placeholder="Ketik perintah atau istilah…" autocomplete="off" aria-label="Perintah"><ul id="results"></ul></dialog>
+<dialog id="donate"><button class="btn close" aria-label="Tutup">✕</button><h2>Dukung LexGlass</h2><p>Pindai QRIS untuk berdonasi.</p><img id="qris" src="./assets/qris.png" alt="Kode QRIS donasi" onerror="this.replaceWith('Gambar QRIS belum tersedia.')"></dialog>
 
-<script src="js/app.js"></script>
+<script src="./js/app.js"></script>
 </body>
 </html>

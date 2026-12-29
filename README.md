@@ -5,21 +5,9 @@
 Kamus istilah hukum berbasis web statis dengan antarmuka Liquid Glass. Tanpa framework dan tanpa build step.
 
 ## Fitur
-- Pencarian istilah dan arti, filter kategori
-- Command palette (Ctrl/⌘ + K)
-- Banding hingga 3 istilah
-- Simpan istilah dan stabilo teks (tersimpan di peramban)
-- Geser atau tombol panah untuk pindah istilah
-- Tema Deep Ocean dan Soft Mist, mode nyaman, mendukung reduced motion
-- Modal Donasi / QRIS
-
-## Struktur tampilan
-    [ Logo · jumlah istilah ........ ⌘K  ◐  ☾  Donasi ]
-                 Bahasa hukum, sejernih kaca.
-                 [ ⌕ Cari istilah ............ ]
-                  [★ Tersimpan] [Kategori ▾]
-         [ kartu ]      [ kartu ]      [ kartu ]
-                    [ ⇄ Bandingkan (n/3) ]
+- Pencarian instan (istilah, sinonim, pasal/rujukan, ringkasan), filter kategori dan batch
+- Kartu dengan salin, simpan, dan banding hingga 3 istilah; drawer detail dengan prev/next dan stabilo
+- Command palette (Ctrl/⌘ + K), mode nyaman, tema Crimson Noir, QRIS
 
 ## Menjalankan
 Berkas data dimuat lewat `fetch`, jadi jangan buka `index.html` langsung dari `file://`.
@@ -34,13 +22,20 @@ Lalu buka http://localhost:8000.
     index.html
     css/style.css
     js/app.js
-    js/data/terms.js
-    js/data/batch-01.js
-    assets/logo.svg
-    assets/logo-wordmark.svg
-    assets/qris.png        (gambar QRIS milik Anda)
+    js/data/terms.js      (data Anda)
+    js/data/batch-01.js   (data Anda)
+    assets/logo.png
+    assets/logo-lexglass.png
+    assets/qris.png
 
 Untuk menambah batch, daftarkan berkasnya di `FILES` pada `js/app.js`.
+
+## Cek kontras (WCAG AA, teks normal minimal 4.5:1)
+- [x] Putih #F8FAFC di #02060E: 19.4:1
+- [x] Putih #FFFFFF di #C50337: 6.1:1
+- [x] Aksen terang #FF7A95 di #02060E: 8.2:1
+- [x] #C50337 di #02060E hanya 3.3:1, jadi tidak dipakai untuk teks kecil
+- [ ] Periksa di peramban: teks di atas glow dan pita gelombang, desktop dan ponsel
 
 ## Data dan lisensi
 Dibuat oleh Nabil Rakha Haidar. Lisensi belum ditentukan, sehingga hak cipta tetap pada pemiliknya.
