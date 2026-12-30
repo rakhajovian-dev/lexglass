@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const FILES = ['js/data/terms.js', 'js/data/batch-01.js'];
+const FILES = ['terms', 'batch-01', 'batch-02', 'batch-03']; // batch baru: tambahkan namanya di sini (terms harus pertama)
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem('lexglass_' + k)) ?? d; } catch { return d; } };
@@ -12,63 +12,43 @@ let saved = new Set(strings(read('saved', legacy('saved'))));
 const rawMarks = read('marks', legacy('marks'));
 let marks = Object.fromEntries(Object.entries(rawMarks && typeof rawMarks === 'object' ? rawMarks : {}).map(([k, v]) => [k, strings(v)]));
 
-/* Adaptor data: menjalankan berkas data tanpa mengubah isinya, lalu mengumpulkan
-   semua entri (global, const/let/var, window.X, maupun export). */
-function evaluate(src) {
-  src = src.replace(/^\s*import\s.*$/gm, '')
-    .replace(/export\s+default\s+/g, 'var __default = ')
-    .replace(/export\s*\{[^}]*\}\s*;?/g, '')
-    .replace(/^\s*export\s+/gm, '');
-  const names = new Set(['__default']);
-  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
-  const before = new Set(Object.keys(window));
-  const out = new Function(src + '\n;return [' + [...names].map(n => `typeof ${n}!=="undefined"?${n}:null`).join() + ']')();
-  return out.concat(Object.keys(window).filter(k => !before.has(k)).map(k => window[k]));
-}
+const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const list = a => Array.isArray(a) ? a.filter(Boolean) : [];
+const loadScript = name => new Promise(done => {
+  const el = document.createElement('script');
+  el.src = `./js/data/${name}.js`;
+  el.onload = () => done(true);
+  el.onerror = () => { failed.push(name + '.js'); done(false); };
+  document.head.append(el);
+});
 
-const pick = (o, keys) => { for (const k of keys) if (typeof o[k] === 'string' && o[k].trim()) return o[k].trim(); return ''; };
-function collect(node, map, seen, cat = '') {
-  if (!node || typeof node !== 'object' || seen.has(node)) return;
-  seen.add(node);
-  const tuple = Array.isArray(node) && node.length >= 2 && typeof node[0] === 'string' && typeof node[1] === 'string' && node[1].length > 25;
-  const term = tuple ? node[0] : pick(node, ['term', 'istilah', 'kata', 'nama', 'title', 'judul', 'word']);
-  const def = tuple ? node[1] : pick(node, ['definition', 'definisi', 'arti', 'pengertian', 'def', 'meaning', 'penjelasan', 'deskripsi', 'description']);
-  if (term && def) {
-    const id = (term + '|' + def).toLowerCase();
-    map.set(id, { id, term, def, cat: pick(node, ['category', 'kategori', 'bidang', 'cat']) || cat || 'Umum',
-      extra: pick(node, ['example', 'contoh', 'penerapan']),
-      summary: pick(node, ['summary', 'ringkasan']), ref: pick(node, ['pasal', 'rujukan', 'referensi']),
-      syn: [node.sinonim, node.synonyms].flat().filter(x => typeof x === 'string').join(', '), source: pick(node, ['source', 'sumber', 'dasarHukum', 'dasar_hukum']) });
-    return;
+/* Gabungkan semua batch: entri ganda (id sama) dilewati, relasi dibuat dua arah. */
+function build(raw) {
+  const map = new Map();
+  for (const r of raw) {
+    if (!r || !r.term || !r.definition) continue;
+    const id = r.id || slug(r.term);
+    if (map.has(id)) continue;
+    const refs = list(r.refs).map(x => x.startsWith('~') ? { text: x.slice(1), status: 'lama' } : { text: x, status: 'rujukan' });
+    map.set(id, { ...r, id, def: r.definition, cat: r.category || 'Umum', extra: r.example || '', source: '',
+      aliases: list(r.aliases), syn: list(r.aliases).join(', '), elements: list(r.elements), tags: list(r.tags).slice(0, 3),
+      references: refs, ref: refs.map(x => x.text).join('; '), related: new Set(), confusable: new Map() });
   }
-  for (const [k, v] of Object.entries(node)) {
-    if (typeof v === 'string' && !Array.isArray(node) && v.length > 25 && /\s/.test(v) && !/\s{2}|^https?:/.test(v) && Object.values(node).every(x => typeof x === 'string') && Object.keys(node).length > 3)
-      map.set((k + '|' + v).toLowerCase(), { id: (k + '|' + v).toLowerCase(), term: k, def: v, cat: cat || 'Umum' });
-    else collect(v, map, seen, Array.isArray(node) ? cat : k);
+  for (const t of map.values()) {
+    for (const name of list(t.rel)) { const o = map.get(slug(name)); if (o && o !== t) { t.related.add(o.id); o.related.add(t.id); } }
+    const o = t.confuse && map.get(slug(t.confuse.with));
+    if (o) { t.confusable.set(o.id, t.confuse.ask); o.confusable.set(t.id, t.confuse.ask); }
   }
+  return [...map.values()].sort((a, b) => a.term.localeCompare(b.term, 'id'));
 }
 
 async function load() {
-  const sources = [];
-  for (const f of FILES) {
-    try { const r = await fetch('./' + f); if (!r.ok) throw new Error('HTTP ' + r.status); sources.push([f, await r.text()]); }
-    catch (e) { failed.push(`${f} (${e.message})`); }
-  }
-  const map = new Map(), loaded = [];
-  sources.forEach(([f, src], i) => {
-    let values;
-    try { values = evaluate(sources.slice(0, i + 1).map(s => s[1]).join('\n;\n')); } // berkas bisa bergantung pada berkas sebelumnya
-    catch { try { values = evaluate(src); } catch (e) { failed.push(`${f} (${e.message})`); return; } }
-    const found = new Map(), seen = new Set();
-    values.forEach(v => collect(v, found, seen));
-    const batch = f.split('/').pop().replace('.js', '');
-    found.forEach((t, id) => { if (!map.has(id)) map.set(id, { ...t, batch }); });
-    loaded.push(batch);
-  });
-  terms = [...map.values()].sort((a, b) => a.term.localeCompare(b.term, 'id'));
+  const loaded = [];
+  for (const name of FILES) if (await loadScript(name)) loaded.push(name);
+  terms = build(window.LEXDATA || []);
   $('#count').textContent = terms.length;
   $('#batchStat').textContent = terms.length ? `${loaded.length}/${FILES.length} batch` : 'Belum ada';
-  const options = (all, list) => `<option value="">${all}</option>` + [...new Set(list)].sort().map(c => `<option>${esc(c)}</option>`).join('');
+  const options = (all, items) => `<option value="">${all}</option>` + [...new Set(items)].sort().map(c => `<option>${esc(c)}</option>`).join('');
   $('#cat').innerHTML = options('Semua kategori', terms.map(t => t.cat));
   $('#batch').innerHTML = options('Semua batch', terms.map(t => t.batch));
   render();
@@ -80,26 +60,41 @@ const marked = t => (marks[t.id] || []).reduce((h, m) => h.replace(esc(m), `<mar
 function render() {
   const q = $('#q').value.trim().toLowerCase(), cat = $('#cat').value, batch = $('#batch').value, only = $('#savedOnly').ariaPressed === 'true';
   view = terms.filter(t => (!cat || t.cat === cat) && (!batch || t.batch === batch) && (!only || saved.has(t.id))
-      && [t.term, t.syn, t.ref, t.source, t.summary, t.def].join(' ').toLowerCase().includes(q))
+      && [t.term, t.syn, t.ref, t.summary, t.def, ...t.tags, t.arabic?.transliteration, t.arabic?.term].join(' ').toLowerCase().includes(q))
     .sort((a, b) => q ? b.term.toLowerCase().startsWith(q) - a.term.toLowerCase().startsWith(q) : 0);
   $('#list').innerHTML = view.slice(0, shown).map((t, i) => `<article class="card glass lens" tabindex="0" data-i="${i}" aria-label="${esc(t.term)}"><span class="tag">${esc(t.cat)}</span><h3>${esc(t.term)}</h3><p>${esc(t.summary || t.def)}</p>${actions(t)}</article>`).join('');
   $('#more').hidden = view.length <= shown;
   $('#status').textContent = (view.length ? `${view.length} istilah ditampilkan.` : '') + (failed.length && terms.length ? ` Gagal dimuat: ${failed.join(', ')}.` : '');
   $('#empty').hidden = view.length > 0;
   $('#empty h3').textContent = !terms.length ? 'Data istilah belum tersedia' : only && !saved.size ? 'Belum ada istilah tersimpan' : 'Tidak ada istilah yang cocok';
-  $('#empty p').textContent = !terms.length ? `Tambahkan berkas ${FILES.join(' dan ')}, lalu muat ulang halaman.` : only && !saved.size ? 'Tekan Simpan pada kartu istilah untuk menaruhnya di sini.' : 'Coba kata lain atau hapus filter.';
+  $('#empty p').textContent = !terms.length ? `Periksa folder js/data/ (${FILES.join('.js, ')}.js), lalu muat ulang halaman.` : only && !saved.size ? 'Tekan Simpan pada kartu istilah untuk menaruhnya di sini.' : 'Coba kata lain atau hapus filter.';
   $('#reset').hidden = !terms.length;
   $('#savedCount').textContent = terms.filter(t => saved.has(t.id)).length;
   $('#dock').hidden = !compare.length;
   $('#dock').textContent = `Bandingkan (${compare.length}/3)`;
 }
 
+const link = id => `<button class="btn" data-go="${esc(id)}">${esc(terms.find(t => t.id === id)?.term || id)}</button>`;
 function detail(t) {
   current = t;
-  $('#detailBody').innerHTML = `<span class="tag">${esc(t.cat)}</span><h2>${esc(t.term)}</h2><p id="def">${marked(t)}</p>${t.extra ? `<p><b>Contoh:</b> ${esc(t.extra)}</p>` : ''}${t.syn ? `<p><b>Sinonim:</b> ${esc(t.syn)}</p>` : ''}${t.ref ? `<p><b>Rujukan:</b> ${esc(t.ref)}</p>` : ''}<p><b>Catatan sumber:</b> ${esc(t.source || 'Belum dicantumkan. Verifikasi ke peraturan resmi.')}</p>${actions(t)}<p class="row"><button class="btn" id="hl">Stabilo pilihan</button><button class="btn" data-step="-1">← Sebelumnya</button><button class="btn" data-step="1">Berikutnya →</button></p><small>Blok teks lalu tekan Stabilo. Geser kiri/kanan untuk pindah istilah.</small>`;
+  const part = (title, html) => html ? `<h3>${title}</h3>${html}` : '';
+  $('#detailBody').innerHTML = `<span class="tag">${esc(t.cat)}</span><h2>${esc(t.term)}</h2>`
+    + (t.arabic ? `<p class="arabic" lang="ar" dir="rtl">${esc(t.arabic.term)}</p><p class="note">${esc(t.arabic.transliteration)}</p>` : '')
+    + (t.syn ? `<p class="note">Sinonim: ${esc(t.syn)}</p>` : '')
+    + `<p><b>${esc(t.summary || '')}</b></p><p id="def">${marked(t)}</p>`
+    + part('Unsur atau syarat', t.elements.length ? `<ul>${t.elements.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
+    + part('Contoh', t.extra && `<p>${esc(t.extra)}</p>`)
+    + part('Analogi (disederhanakan)', t.analogy && `<p>${esc(t.analogy)}</p>`)
+    + part('Dasar hukum', t.references.length ? `<ul>${t.references.map(r => `<li>${r.status === 'lama' ? 'Ketentuan lama (transisi): ' : ''}${esc(r.text)}</li>`).join('')}</ul><p class="note">Verifikasi ke naskah resmi. Untuk perkara pidana, waktu perbuatan dan tahap perkara menentukan aturan yang dipakai.</p>` : '')
+    + part('Jangan tertukar', [...t.confusable].map(([id, ask]) => `<p>${link(id)}<br>${esc(ask)}</p>`).join(''))
+    + part('Istilah terkait', t.related.size ? `<div class="row">${[...t.related].map(link).join('')}</div>` : '')
+    + (t.tags.length ? `<p class="note">Tag: ${t.tags.map(esc).join(', ')}</p>` : '')
+    + actions(t)
+    + `<p class="row"><button class="btn" id="hl">Stabilo pilihan</button><button class="btn" data-step="-1">← Sebelumnya</button><button class="btn" data-step="1">Berikutnya →</button></p>`;
   if (!$('#detail').open) $('#detail').showModal();
+  $('#detail').scrollTop = 0;
 }
-const step = n => { if (view.length) detail(view[(view.indexOf(current) + n + view.length) % view.length]); };
+const step = n => { const a = view.includes(current) ? view : terms; if (a.length) detail(a[(a.indexOf(current) + n + a.length) % a.length]); };
 
 function toggle(t, isSave) {
   if (isSave) { saved.has(t.id) ? saved.delete(t.id) : saved.add(t.id); write('saved', [...saved]); }
@@ -136,6 +131,7 @@ document.addEventListener('click', e => {
   if (el.closest('.close')) return el.closest('dialog').close();
   if (el.dataset.open) return $('#' + el.dataset.open).showModal();
   if (el.dataset.hit) return run(+el.dataset.hit);
+  if (el.dataset.go) return detail(terms.find(t => t.id === el.dataset.go));
   if (el.dataset.step) return step(+el.dataset.step);
   if (el.id === 'hl') {
     const s = getSelection(), text = String(s).trim();

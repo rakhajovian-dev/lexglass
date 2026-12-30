@@ -22,13 +22,15 @@ Lalu buka http://localhost:8000.
     index.html
     css/style.css
     js/app.js
-    js/data/terms.js      (data Anda)
-    js/data/batch-01.js   (data Anda)
+    js/data/terms.js      (helper + Pidana, Acara)
+    js/data/batch-01.js   (Perdata, Bisnis)
+    js/data/batch-02.js   (Tata Negara, Agraria)
+    js/data/batch-03.js   (Keluarga, Hukum Islam)
     assets/logo.png
     assets/logo-lexglass.png
     assets/qris.png
 
-Untuk menambah batch, daftarkan berkasnya di `FILES` pada `js/app.js`.
+Untuk menambah batch, daftarkan berkasnya di `FILES` pada `js/app.js`. Format entri dijelaskan di awal `js/data/terms.js`.
 
 ## Cek kontras (WCAG AA, teks normal minimal 4.5:1)
 - [x] Putih #F8FAFC di #02060E: 19.4:1
